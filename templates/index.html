@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>NOCTURNA — Reserva de mesas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/app.css" />
+</head>
+<body>
+  <div class="atmosphere" aria-hidden="true"></div>
+
+  <header class="topbar" id="topbar">
+    <div class="brand-block">
+      <p class="brand">NOCTURNA</p>
+      <p class="tagline">Toca una zona del mapa para reservar</p>
+    </div>
+    <div class="topbar-actions">
+      <div class="hold-timer" id="holdTimer" hidden>
+        <span>Tiempo</span>
+        <strong id="holdCountdown">10:00</strong>
+      </div>
+      <button type="button" class="btn packages-btn" id="btnPackages" aria-haspopup="dialog">
+        Paquetes
+        <span class="notif-dot" id="pkgDot" hidden></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Vista general: plano de la discoteca -->
+  <main class="map-stage" id="zonesOverview">
+    <div class="legend" id="overviewLegend"></div>
+    <div class="map-viewport overview-map" id="overviewViewport">
+      <svg id="overviewMap" viewBox="0 0 1200 780" role="img" aria-label="Plano de la discoteca">
+        <g id="overviewZones"></g>
+        <g id="overviewAmenities"></g>
+        <g id="overviewTables"></g>
+        <g id="overviewLabels"></g>
+        <g id="overviewButtons"></g>
+      </svg>
+    </div>
+  </main>
+
+  <!-- Zona ampliada -->
+  <section class="zone-focus" id="zoneFocus" hidden>
+    <header class="focus-bar">
+      <button type="button" class="btn ghost focus-back" id="btnCloseZone">← Mapa</button>
+      <div class="focus-identity">
+        <div class="focus-icon" id="focusIcon" aria-hidden="true"></div>
+        <div class="focus-title-wrap">
+          <p class="focus-eyebrow" id="focusEyebrow">Zona reservable</p>
+          <h1 class="focus-title" id="focusTitle">—</h1>
+          <p class="focus-sub" id="focusSub"></p>
+        </div>
+      </div>
+      <div class="focus-meta" id="focusMeta"></div>
+    </header>
+    <div class="legend" id="legend"></div>
+    <div class="map-viewport focus-map" id="mapViewport">
+      <svg id="floorMap" viewBox="0 0 900 700" role="img" aria-label="Mesas de la zona">
+        <defs>
+          <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="1.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <g id="zonesLayer"></g>
+        <g id="amenitiesLayer"></g>
+        <g id="tablesLayer"></g>
+        <g id="labelsLayer"></g>
+      </svg>
+    </div>
+  </section>
+
+  <div class="toast" id="promoToast" hidden role="status">
+    <button type="button" class="toast-close" id="toastClose" aria-label="Cerrar">×</button>
+    <p class="toast-eyebrow">Promoción</p>
+    <p class="toast-title" id="toastTitle"></p>
+    <p class="toast-body" id="toastBody"></p>
+    <button type="button" class="btn primary toast-cta" id="toastCta">Ver paquetes</button>
+  </div>
+
+  <div class="modal-backdrop" id="packagesModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="packagesTitle">
+      <header class="modal-head">
+        <div>
+          <p class="modal-eyebrow">Ofertas de la noche</p>
+          <h2 id="packagesTitle">Paquetes y promociones</h2>
+        </div>
+        <button type="button" class="sheet-close" id="packagesClose" aria-label="Cerrar">×</button>
+      </header>
+      <div class="packages-grid" id="packagesGrid"></div>
+    </div>
+  </div>
+
+  <aside class="sheet" id="detailSheet" hidden>
+    <button type="button" class="sheet-close" id="sheetClose" aria-label="Cerrar">×</button>
+    <h2 id="sheetTitle">Mesa</h2>
+    <p id="sheetMeta"></p>
+    <p id="sheetStatus" class="status-pill"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn primary" id="btnHold">Reservar mesa</button>
+      <button type="button" class="btn ghost" id="btnRelease" hidden>Liberar</button>
+    </div>
+    <form id="checkoutForm" class="checkout" hidden>
+      <label>Nombre completo <input name="holder_name" required autocomplete="name" /></label>
+      <label>Correo electrónico <input name="holder_email" type="email" required autocomplete="email" /></label>
+      <label>Teléfono <input name="holder_phone" type="tel" autocomplete="tel" /></label>
+      <div class="capacity-fixed">
+        <span>Personas</span>
+        <strong id="partySizeLabel">—</strong>
+        <input type="hidden" name="party_size" id="partySizeInput" value="1" />
+      </div>
+      <label>Paquete
+        <select name="package_id" id="packageSelect">
+          <option value="">Solo consumo mínimo</option>
+        </select>
+      </label>
+      <label class="check">
+        <input name="age_confirmed" type="checkbox" required />
+        Confirmo ser mayor de edad (+18)
+      </label>
+      <button type="submit" class="btn primary">Confirmar reserva</button>
+    </form>
+    <p id="sheetMsg" class="msg" hidden></p>
+  </aside>
+
+  <script src="/static/js/map.js" type="module"></script>
+</body>
+</html>
