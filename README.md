@@ -1,99 +1,45 @@
-# NOCTURNA — Sistema de Reservas para Discoteca
+# NOCTURNA — Reserva de mesas (solo frontend)
 
-API FastAPI + mapa SVG interactivo (móvil-first) con **hold-lock concurrente**, paquetes, pases de invitado y scanner QR.
+App estática de reservas con mapa SVG interactivo. Sin backend ni base de datos: el estado (holds y reservas) vive en `localStorage` del navegador.
 
-## Requisitos
+## Cómo abrirla
 
-- Python 3.10+ (este entorno: **Python 3.12**, comando `python`)
-- Redis opcional (si no hay Redis, se usa lock en memoria)
+Necesitas un servidor estático (los módulos ES no cargan bien con `file://`).
 
-## 1. Entorno virtual
-
-### Windows (PowerShell)
+### Opción rápida (Python)
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-copy .env.example .env
+cd C:\Users\USUARIO\Desktop\Discoteca
+python -m http.server 8080
 ```
 
-### Windows (CMD)
+Abre [http://localhost:8080](http://localhost:8080).
 
-```cmd
-python -m venv .venv
-.venv\Scripts\activate.bat
-pip install -r requirements.txt
-copy .env.example .env
-```
-
-### Linux / macOS
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-> En este equipo Windows se detectó `python` (no `python3`).
-
-## 2. Datos de demo y servidor
+### Opción Node
 
 ```powershell
-# Activar venv primero
-python -m scripts.seed
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+npx --yes serve -l 8080
 ```
 
-- App: http://localhost:8000  
-- Docs: http://localhost:8000/docs  
-- Health: http://localhost:8000/health  
+## Uso
 
-## 3. Estructura
+1. Toca una zona del mapa (VIP, Pista o Barra).
+2. Elige una mesa disponible → **Reservar mesa** (bloqueo 10 min).
+3. Completa el formulario y confirma.
+4. Las reservas y estados se guardan en el navegador.
 
-```
-Discoteca/
-├── main.py                 # FastAPI entrypoint
-├── config/                 # settings + database
-├── models/                 # SQLAlchemy ORM
-├── schemas/                # Pydantic
-├── routes/                 # REST + WebSocket
-├── services/               # hold_lock, reservation, QR
-├── scripts/seed.py         # datos demo
-├── static/                 # CSS/JS mapa
-├── templates/              # SPA ligera
-├── .env.example
-├── requirements.txt
-└── .venv/
+Para reiniciar el demo en la consola del navegador:
+
+```js
+localStorage.removeItem("nocturna_state_v1");
+location.reload();
 ```
 
-## 4. Hold Lock (concurrencia)
+## Estructura
 
-1. Cliente hace `POST /api/tables/{id}/hold` con `session_token`.
-2. Redis `SET hold:table:{id} {token} NX EX {ttl}` (atómico) o fallback memoria.
-3. Mesa → `BLOQUEADA_TEMPORAL` (default 10 min).
-4. WebSocket `/ws/tables` notifica a todos los clientes.
-5. Si no confirma → TTL expira → `DISPONIBLE`.
-6. `POST /api/reservations/` confirma solo si el `hold_token` sigue vigente.
-
-## 5. Endpoints clave
-
-| Método | Ruta | Uso |
-|--------|------|-----|
-| GET | `/api/map/layout` | Zonas + mesas para el SVG |
-| POST | `/api/tables/{id}/hold` | Bloqueo temporal |
-| POST | `/api/tables/{id}/release` | Liberar hold |
-| POST | `/api/reservations/` | Confirmar compra + pases |
-| GET | `/api/packages/` | Paquetes de grupo |
-| POST | `/api/guests/scan` | Scanner QR bouncers |
-| WS | `/ws/tables` | Tiempo real de estados |
-
-### Scanner QR
-
-```json
-POST /api/guests/scan
-{ "qr_code": "<token>" }
-
-→ { "result": "VALIDO" | "YA_USADO" | "INVALIDO", "mesa": "V1", ... }
+```
+index.html
+static/css/app.css
+static/js/data.js   # zonas, mesas, paquetes + store local
+static/js/map.js    # UI del mapa y checkout
 ```

@@ -1,49 +1,19 @@
-# Python
-.venv/
-venv/
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-*.egg-info/
-.eggs/
-dist/
-build/
-
-# Environment / secrets
-.env
-.env.local
-*.pem
-
-# Database
-*.db
-*.sqlite3
-
-# IDE
+# OS / IDE
 .idea/
 .vscode/
 *.swp
 *.swo
 .DS_Store
 Thumbs.db
-
-# Testing / coverage
-.coverage
-htmlcov/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-
-# Logs
-*.log
-logs/
-
-# Node (si se añade frontend build)
-node_modules/
-.next/
-out/
-dist-frontend/
-
-# OS
 Desktop.ini
+
+# Legacy backend (por si queda algo local)
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.local
+*.db
+*.sqlite3
+*.log

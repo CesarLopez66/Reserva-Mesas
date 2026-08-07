@@ -1,3 +1,11 @@
+import {
+  getLayout,
+  getPackages,
+  holdTable,
+  releaseTable,
+  confirmReservation,
+} from "./data.js";
+
 const STATUS_COLOR = {
   DISPONIBLE: "#4ad39a",
   BLOQUEADA_TEMPORAL: "#f0a500",
@@ -99,22 +107,6 @@ function el(tag, attrs = {}, ...children) {
     node.append(typeof child === "string" ? document.createTextNode(child) : child);
   }
   return node;
-}
-
-async function api(path, options = {}) {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const detail = data.detail;
-    const msg = Array.isArray(detail)
-      ? detail.map((d) => d.msg).join(", ")
-      : detail || data.message || res.statusText;
-    throw new Error(msg);
-  }
-  return data;
 }
 
 function zoneName(code) {
@@ -1224,9 +1216,21 @@ function startCountdown(expiresAt) {
     if (left <= 0) {
       clearInterval(countdownId);
       holdTimer.hidden = true;
+      const expiredId = hold?.table_id || selected?.id;
       hold = null;
       checkoutForm.hidden = true;
-      if (selected) updateNode(selected.id, "DISPONIBLE");
+      if (expiredId) {
+        try {
+          releaseTable(expiredId, sessionToken);
+        } catch {
+          /* hold ya expiró en el store */
+        }
+        updateNode(expiredId, "DISPONIBLE");
+        if (selected?.id === expiredId) {
+          selected.estado = "DISPONIBLE";
+          openSheet(selected);
+        }
+      }
     }
   };
   tick();
@@ -1301,13 +1305,10 @@ function hideToast() {
   promoToast.hidden = true;
 }
 
-btnHold.addEventListener("click", async () => {
+btnHold.addEventListener("click", () => {
   if (!selected) return;
   try {
-    const data = await api(`/api/tables/${selected.id}/hold`, {
-      method: "POST",
-      body: JSON.stringify({ session_token: sessionToken }),
-    });
+    const data = holdTable(selected.id, sessionToken);
     hold = data;
     updateNode(selected.id, "BLOQUEADA_TEMPORAL");
     selected.estado = "BLOQUEADA_TEMPORAL";
@@ -1320,13 +1321,10 @@ btnHold.addEventListener("click", async () => {
   }
 });
 
-btnRelease.addEventListener("click", async () => {
+btnRelease.addEventListener("click", () => {
   if (!selected || !hold) return;
   try {
-    await api(`/api/tables/${selected.id}/release`, {
-      method: "POST",
-      body: JSON.stringify({ session_token: sessionToken }),
-    });
+    releaseTable(selected.id, sessionToken);
     updateNode(selected.id, "DISPONIBLE");
     selected.estado = "DISPONIBLE";
     hold = null;
@@ -1340,23 +1338,20 @@ btnRelease.addEventListener("click", async () => {
   }
 });
 
-checkoutForm.addEventListener("submit", async (e) => {
+checkoutForm.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!selected || !hold) return;
   const fd = new FormData(checkoutForm);
   try {
-    const res = await api("/api/reservations/", {
-      method: "POST",
-      body: JSON.stringify({
-        table_id: selected.id,
-        hold_token: hold.hold_token || sessionToken,
-        package_id: fd.get("package_id") ? Number(fd.get("package_id")) : null,
-        party_size: selected.capacidad_personas,
-        holder_name: fd.get("holder_name"),
-        holder_email: fd.get("holder_email"),
-        holder_phone: fd.get("holder_phone") || null,
-        age_confirmed: fd.get("age_confirmed") === "on",
-      }),
+    const res = confirmReservation({
+      table_id: selected.id,
+      hold_token: hold.hold_token || sessionToken,
+      package_id: fd.get("package_id") ? Number(fd.get("package_id")) : null,
+      party_size: selected.capacidad_personas,
+      holder_name: fd.get("holder_name"),
+      holder_email: fd.get("holder_email"),
+      holder_phone: fd.get("holder_phone") || null,
+      age_confirmed: fd.get("age_confirmed") === "on",
     });
     updateNode(selected.id, "RESERVADA");
     selected.estado = "RESERVADA";
@@ -1404,22 +1399,9 @@ document.addEventListener("keydown", (e) => {
   if (!zoneFocus.hidden) closeZone();
 });
 
-function connectWs() {
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  const ws = new WebSocket(`${proto}://${location.host}/ws/tables`);
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.table_id && msg.estado) updateNode(msg.table_id, msg.estado);
-  };
-  ws.onclose = () => setTimeout(connectWs, 2000);
-  setInterval(() => {
-    if (ws.readyState === WebSocket.OPEN) ws.send("ping");
-  }, 25000);
-}
-
-async function boot() {
-  layout = await api("/api/map/layout");
-  packages = await api("/api/packages/");
+function boot() {
+  layout = getLayout();
+  packages = getPackages();
 
   packageSelect.innerHTML =
     `<option value="">Solo consumo mínimo</option>` +
@@ -1430,7 +1412,6 @@ async function boot() {
   renderStatusLegend(overviewLegend);
   renderOverviewMap();
   renderPackagesGrid();
-  connectWs();
 
   if (!localStorage.getItem("packages_seen") && packages.length) {
     pkgDot.hidden = false;
@@ -1441,7 +1422,9 @@ async function boot() {
   }
 }
 
-boot().catch((err) => {
+try {
+  boot();
+} catch (err) {
   console.error(err);
   if (overviewLegend) overviewLegend.textContent = "Error al cargar el mapa.";
-});
+}
